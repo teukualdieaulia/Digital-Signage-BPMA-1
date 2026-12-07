@@ -1,5 +1,4 @@
 <div align="center">
-  <img src="img/logo-bpma.png" alt="Logo BPMA" width="180" />
   <h1>📺 Dashboard Informasi & Kegiatan BPMA</h1>
   <p>
     <strong>Sistem Digital Signage & Layar Informasi Interaktif untuk TV Lobi dan Papan Digital Iklan Badan Pengelola Migas Aceh (BPMA).</strong>
@@ -40,12 +39,8 @@ Aplikasi ini menyajikan informasi kelembagaan secara *real-time*, dinamis, dan m
 ### 1. Tampilan Utama (Mode Jadwal Shalat & Berita)
 > Tata letak layar penuh (*widescreen*) dengan panel berita kegiatan di sisi kiri serta jadwal shalat dan cuaca di sisi kanan[cite: 2].
 
-![Tampilan Utama Dashboard BPMA](img/preview-main.png)
-
 ### 2. Panel Komoditas Berjangka (*Live Market*)
 > Tampilan panel informasi saat beralih ke tab **Komoditas** untuk memantau pergerakan harga minyak mentah, gas alam, dan logam mulia[cite: 1].
-
-![Panel Harga Komoditas](img/preview-komoditas.png)
 
 ---
 
