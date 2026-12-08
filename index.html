@@ -737,7 +737,7 @@
   updateTanggalHeader();
   setInterval(updateTanggalHeader, 1000);
 
-  // Real-time Banda Aceh weather (METAR WITT + Open-Meteo) with dynamic SVG icons
+  // Real-time Banda Aceh weather (BMKG Kec. Kuta Alam + Open-Meteo fallback) with dynamic SVG icons
   var WEATHER_ICONS = {
     "clear-day":
       '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
@@ -869,13 +869,16 @@
       iconBox.className = "weather-icon-box weather-" + iconKey;
       iconBox.innerHTML = WEATHER_ICONS[iconKey];
     }
-    if (badgeEl && w.updatedAt) {
-      badgeEl.title = (w.source ? w.source + " \u2022 " : "") + "Diperbarui " + w.updatedAt;
+    if (badgeEl) {
+      badgeEl.textContent = (w.source && w.source.indexOf("BMKG") !== -1) ? "BMKG" : "Terkini";
+      if (w.updatedAt) {
+        badgeEl.title = (w.source ? w.source + " \u2022 " : "") + "Diperbarui " + w.updatedAt;
+      }
     }
   }
 
   function fetchWeatherDirectOpenMeteo() {
-    var url = "https://api.open-meteo.com/v1/forecast?latitude=5.5528&longitude=95.3162&current=temperature_2m,relative_humidity_2m,is_day,precipitation,rain,showers,weather_code,cloud_cover&timezone=Asia%2FJakarta";
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=5.5551&longitude=95.3263&current=temperature_2m,relative_humidity_2m,is_day,precipitation,rain,showers,weather_code,cloud_cover&timezone=Asia%2FJakarta";
     fetch(url)
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (d) {
@@ -891,7 +894,7 @@
           updatedAt: tStr,
           savedAt: Date.now()
         };
-        try { localStorage.setItem("bpma_weather_cache", JSON.stringify(payload)); } catch (e) {}
+        try { localStorage.setItem("bpma_weather_cache_v2", JSON.stringify(payload)); } catch (e) {}
         applyWeatherData(payload);
       })
       .catch(function () {});
@@ -907,7 +910,7 @@
       .then(function (w) {
         if (!w || !w.live) return Promise.reject("unavailable");
         w.savedAt = Date.now();
-        try { localStorage.setItem("bpma_weather_cache", JSON.stringify(w)); } catch (e) {}
+        try { localStorage.setItem("bpma_weather_cache_v2", JSON.stringify(w)); } catch (e) {}
         applyWeatherData(w);
       })
       .catch(function () {
@@ -916,7 +919,7 @@
   }
 
   try {
-    var cachedWeatherRaw = localStorage.getItem("bpma_weather_cache");
+    var cachedWeatherRaw = localStorage.getItem("bpma_weather_cache_v2");
     if (cachedWeatherRaw) {
       var cachedWeather = JSON.parse(cachedWeatherRaw);
       if (cachedWeather && cachedWeather.savedAt && (Date.now() - cachedWeather.savedAt < 1800000)) {

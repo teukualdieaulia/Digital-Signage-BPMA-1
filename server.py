@@ -27,6 +27,7 @@ _CACHE_TTL_SEC = 15.0
 
 _WEATHER_CACHE = {"timestamp": 0.0, "payload": None}
 _WEATHER_CACHE_TTL_SEC = 180.0
+BMKG_ADM4_CODE = "11.71.02.2007"  # Gampong Kuta Alam, Kec. Kuta Alam, Kota Banda Aceh
 
 _MONTH_RE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{2}\b")
 
@@ -124,22 +125,26 @@ def _fetch_json(url, timeout=6):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _fetch_metar_witt():
-    """Fetch latest real-time METAR observation for Banda Aceh (WITT)."""
+def _fetch_bmkg_kuta_alam():
+    """Fetch 3-hourly BMKG weather forecast for Kec. Kuta Alam, Banda Aceh."""
+    url = f"https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4={BMKG_ADM4_CODE}"
     try:
-        data = _fetch_json("https://aviationweather.gov/api/data/metar?ids=WITT&format=json", timeout=6)
-        if isinstance(data, list) and data:
-            return data[0]
+        data = _fetch_json(url, timeout=8)
+        entries = []
+        for block in data.get("data", []):
+            for day_slots in block.get("cuaca", []):
+                if isinstance(day_slots, list):
+                    entries.extend(day_slots)
+        return entries or None
     except Exception:
-        pass
-    return None
+        return None
 
 
 def _fetch_open_meteo():
-    """Fetch current Banda Aceh weather from Open-Meteo."""
+    """Fetch current Banda Aceh (Kuta Alam) weather from Open-Meteo as fallback."""
     url = (
         "https://api.open-meteo.com/v1/forecast"
-        "?latitude=5.5528&longitude=95.3162"
+        "?latitude=5.5551&longitude=95.3263"
         "&current=temperature_2m,relative_humidity_2m,is_day,precipitation,rain,showers,weather_code,cloud_cover"
         "&timezone=Asia%2FJakarta"
     )
@@ -187,78 +192,103 @@ def _classify_open_meteo(current, is_day):
     return "Cerah", f"clear-{day_suffix}"
 
 
-def _classify_metar(metar, is_day):
-    """Map fresh METAR observation to (label, icon) or (None, None) if unusable."""
-    if not isinstance(metar, dict):
-        return None, None
-    obs_time = metar.get("obsTime")
-    if obs_time is not None:
+def _parse_bmkg_timestamp(entry):
+    """Parse BMKG forecast slot timestamp to Unix epoch seconds (UTC)."""
+    raw = entry.get("datetime")
+    if isinstance(raw, str) and raw:
         try:
-            if time.time() - float(obs_time) > 7200:
-                return None, None
-        except (TypeError, ValueError):
+            return datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+        except ValueError:
             pass
+    utc_raw = entry.get("utc_datetime")
+    if isinstance(utc_raw, str) and utc_raw:
+        try:
+            return datetime.strptime(utc_raw, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            pass
+    return None
 
-    wx = str(metar.get("wxString") or "").upper()
+
+def _pick_bmkg_slot(entries, now_ts):
+    """Return the BMKG forecast slot closest to the current timestamp."""
+    best_entry = None
+    best_diff = None
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        ts = _parse_bmkg_timestamp(entry)
+        if ts is None:
+            continue
+        diff = abs(ts - now_ts)
+        if best_diff is None or diff < best_diff:
+            best_diff = diff
+            best_entry = entry
+    return best_entry
+
+
+def _classify_bmkg(entry, is_day):
+    """Map BMKG weather entry to Indonesian label and SVG icon key."""
+    desc = str(entry.get("weather_desc") or "").strip()
+    desc_l = desc.lower()
+    try:
+        code = int(entry.get("weather")) if entry.get("weather") is not None else -1
+    except (TypeError, ValueError):
+        code = -1
     day_suffix = "day" if is_day else "night"
 
-    if "TS" in wx:
-        return ("Hujan Petir" if ("RA" in wx or "SH" in wx) else "Badai Petir"), "thunderstorm"
-    if "+RA" in wx or "+SHRA" in wx:
-        return "Hujan Lebat", "rain-heavy"
-    if "-RA" in wx or "-SHRA" in wx:
-        return "Hujan Ringan", "rain-light"
-    if "RA" in wx or "SHRA" in wx:
-        return "Hujan Sedang", "rain"
-    if "DZ" in wx:
-        return "Gerimis", "drizzle"
-    if any(tok in wx for tok in ("FG", "BR", "HZ", "FU")):
-        return "Berkabut", "fog"
-
-    cover = str(metar.get("cover") or "").upper()
-    if not cover and isinstance(metar.get("clouds"), list) and metar["clouds"]:
-        cover = str(metar["clouds"][-1].get("cover") or "").upper()
-
-    if cover in ("OVC", "BKN"):
-        return "Berawan", "cloudy"
-    if cover in ("SCT", "FEW"):
-        return "Cerah Berawan", f"partly-cloudy-{day_suffix}"
-    if cover in ("CLR", "SKC", "CAVOK", "NCD"):
-        return "Cerah", f"clear-{day_suffix}"
-    return None, None
+    if "petir" in desc_l or "badai" in desc_l or code in (95, 96, 97, 99):
+        return desc or "Hujan Petir", "thunderstorm"
+    if "lebat" in desc_l or "ekstrem" in desc_l or code in (65, 82):
+        return desc or "Hujan Lebat", "rain-heavy"
+    if "sedang" in desc_l or code in (63, 81):
+        return desc or "Hujan Sedang", "rain"
+    if "gerimis" in desc_l or 51 <= code <= 57:
+        return desc or "Gerimis", "drizzle"
+    if "hujan" in desc_l or code in (60, 61, 80):
+        return desc or "Hujan Ringan", "rain-light"
+    if "kabut" in desc_l or "kabur" in desc_l or "asap" in desc_l or code in (5, 10, 45, 48):
+        return desc or "Berkabut", "fog"
+    if "cerah berawan" in desc_l or code in (1, 2):
+        return desc or "Cerah Berawan", f"partly-cloudy-{day_suffix}"
+    if "berawan" in desc_l or code in (3, 4):
+        return desc or "Berawan", "cloudy"
+    if "cerah" in desc_l or code == 0:
+        return desc or "Cerah", f"clear-{day_suffix}"
+    return desc or "Cerah Berawan", f"partly-cloudy-{day_suffix}"
 
 
 def get_weather_payload():
-    """Return cached or freshly combined Banda Aceh weather (METAR WITT + Open-Meteo)."""
+    """Return cached or freshly fetched Banda Aceh (Kuta Alam) weather via BMKG + Open-Meteo fallback."""
     now = time.time()
     if _WEATHER_CACHE["payload"] and (now - _WEATHER_CACHE["timestamp"] < _WEATHER_CACHE_TTL_SEC):
         return _WEATHER_CACHE["payload"]
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        f_metar = pool.submit(_fetch_metar_witt)
-        f_om = pool.submit(_fetch_open_meteo)
-        metar = f_metar.result()
-        om = f_om.result()
-
-    if om and "is_day" in om:
-        is_day = bool(om["is_day"])
-    else:
-        is_day = _is_wib_daytime()
-
-    label, icon = _classify_metar(metar, is_day)
     temp = None
+    label = None
+    icon = None
+    humidity = None
     source = None
+    is_day = _is_wib_daytime()
 
-    if label and metar and metar.get("temp") is not None:
-        temp = round(float(metar["temp"]))
-        source = "METAR WITT"
-    elif label and om and om.get("temperature_2m") is not None:
-        temp = round(float(om["temperature_2m"]))
-        source = "METAR WITT + Open-Meteo"
-    elif om and om.get("temperature_2m") is not None:
-        temp = round(float(om["temperature_2m"]))
-        label, icon = _classify_open_meteo(om, is_day)
-        source = "Open-Meteo"
+    bmkg_entries = _fetch_bmkg_kuta_alam()
+    bmkg_slot = _pick_bmkg_slot(bmkg_entries, now) if bmkg_entries else None
+
+    if bmkg_slot and bmkg_slot.get("t") is not None:
+        temp = round(float(bmkg_slot["t"]))
+        label, icon = _classify_bmkg(bmkg_slot, is_day)
+        if bmkg_slot.get("hu") is not None:
+            humidity = int(round(float(bmkg_slot["hu"])))
+        source = "BMKG (Kec. Kuta Alam)"
+    else:
+        om = _fetch_open_meteo()
+        if om and om.get("temperature_2m") is not None:
+            if "is_day" in om:
+                is_day = bool(om["is_day"])
+            temp = round(float(om["temperature_2m"]))
+            label, icon = _classify_open_meteo(om, is_day)
+            if om.get("relative_humidity_2m") is not None:
+                humidity = int(round(float(om["relative_humidity_2m"])))
+            source = "Open-Meteo (Fallback)"
 
     if temp is None or not label:
         return _WEATHER_CACHE["payload"] or {"live": False}
@@ -270,7 +300,7 @@ def get_weather_payload():
         "label": label,
         "icon": icon,
         "isDay": is_day,
-        "humidity": int(round(float(om["relative_humidity_2m"]))) if (om and om.get("relative_humidity_2m") is not None) else None,
+        "humidity": humidity,
         "source": source,
         "updatedAt": datetime.now(wib).strftime("%H:%M WIB"),
     }
