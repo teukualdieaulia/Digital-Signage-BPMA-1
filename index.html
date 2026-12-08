@@ -368,7 +368,7 @@
 </div>
 </div>
 <section class="cuaca-banda-aceh" aria-label="Cuaca Banda Aceh">
-<div class="weather-icon-box" aria-hidden="true">
+<div class="weather-icon-box" id="weather-icon-box" aria-hidden="true">
 <div class="cerah-berawan">
 <div class="group-2">
 <img class="vector-4" src="img/vector-8.svg" alt="">
@@ -381,7 +381,7 @@
 <div class="lokasi-cuaca">Cuaca Banda Aceh</div>
 <div class="kondisi-cuaca" id="kondisi-cuaca">29°C - Cerah Berawan</div>
 </div>
-<div class="weather-badge" aria-hidden="true">Terkini</div>
+<div class="weather-badge" id="weather-badge" aria-hidden="true">Terkini</div>
 </section>
 </aside>
 </main>
@@ -737,30 +737,195 @@
   updateTanggalHeader();
   setInterval(updateTanggalHeader, 1000);
 
-  // Real-time Banda Aceh weather via Open-Meteo
-  function weatherLabel(code) {
-    if (code === 0) return "Cerah";
-    if (code <= 3) return "Cerah Berawan";
-    if (code <= 48) return "Berkabut";
-    if (code <= 67) return "Hujan";
-    if (code <= 82) return "Hujan Deras";
-    return "Badai Petir";
+  // Real-time Banda Aceh weather (METAR WITT + Open-Meteo) with dynamic SVG icons
+  var WEATHER_ICONS = {
+    "clear-day":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<circle cx="24" cy="24" r="10.5" fill="#f5b922"/>' +
+        '<g stroke="#f5b922" stroke-width="2.8" stroke-linecap="round">' +
+          '<line x1="24" y1="5" x2="24" y2="9.5"/><line x1="24" y1="38.5" x2="24" y2="43"/>' +
+          '<line x1="5" y1="24" x2="9.5" y2="24"/><line x1="38.5" y1="24" x2="43" y2="24"/>' +
+          '<line x1="10.6" y1="10.6" x2="13.8" y2="13.8"/><line x1="34.2" y1="34.2" x2="37.4" y2="37.4"/>' +
+          '<line x1="37.4" y1="10.6" x2="34.2" y2="13.8"/><line x1="13.8" y1="34.2" x2="10.6" y2="37.4"/>' +
+        '</g>' +
+      '</svg>',
+    "clear-night":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M27.5 9.5C19.5 9.5 13 16 13 24C13 32 19.5 38.5 27.5 38.5C32.4 38.5 36.7 36 39.2 32.2C37.4 32.9 35.4 33.3 33.3 33.3C25.3 33.3 18.8 26.8 18.8 18.8C18.8 15.4 20 12.2 22 9.8C23.7 9.6 25.6 9.5 27.5 9.5Z" fill="#ffd970"/>' +
+        '<path d="M35.5 10L36.6 13.2L39.8 14.3L36.6 15.4L35.5 18.6L34.4 15.4L31.2 14.3L34.4 13.2L35.5 10Z" fill="#ffe9a3"/>' +
+        '<circle cx="13" cy="13" r="1.6" fill="#ffe9a3"/>' +
+      '</svg>',
+    "partly-cloudy-day":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<circle cx="17.5" cy="17.5" r="7.2" fill="#f0c84b"/>' +
+        '<g stroke="#f0c84b" stroke-width="2.2" stroke-linecap="round">' +
+          '<line x1="17.5" y1="6" x2="17.5" y2="8.5"/><line x1="6" y1="17.5" x2="8.5" y2="17.5"/>' +
+          '<line x1="9.4" y1="9.4" x2="11.2" y2="11.2"/><line x1="25.6" y1="9.4" x2="23.8" y2="11.2"/>' +
+          '<line x1="9.4" y1="25.6" x2="11.2" y2="23.8"/>' +
+        '</g>' +
+        '<path d="M16 37H35.5C39.6 37 43 33.6 43 29.5C43 25.7 40.1 22.5 36.4 22.1C35.2 16.5 30.2 12.3 24.3 12.3C17.8 12.3 12.5 17.4 12.1 23.8C9.6 24.8 7.8 27.2 7.8 30.1C7.8 33.9 10.9 37 14.7 37H16Z" fill="#9bc5da"/>' +
+      '</svg>',
+    "partly-cloudy-night":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M19.5 8.5C14.2 8.5 10 12.7 10 18C10 23.3 14.2 27.5 19.5 27.5C22.6 27.5 25.3 26 27 23.6C25.8 24 24.5 24.2 23.2 24.2C18.1 24.2 14 20.1 14 15C14 12.8 14.8 10.7 16.1 9.1C17.2 8.7 18.3 8.5 19.5 8.5Z" fill="#ffd970"/>' +
+        '<path d="M17 37.5H36C40 37.5 43.2 34.3 43.2 30.3C43.2 26.6 40.4 23.6 36.8 23.1C35.7 17.8 31 13.8 25.3 13.8C19 13.8 13.9 18.6 13.5 24.8C11.1 25.8 9.4 28.1 9.4 30.9C9.4 34.5 12.4 37.5 16 37.5H17Z" fill="#9cb8d4"/>' +
+      '</svg>',
+    "cloudy":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M21 29H37.5C40.8 29 43.5 26.3 43.5 23C43.5 19.9 41.2 17.4 38.2 17.1C37.2 12.7 33.3 9.5 28.6 9.5C23.3 9.5 19 13.6 18.7 18.8C16.7 19.6 15.3 21.6 15.3 23.9C15.3 26.7 17.6 29 20.4 29H21Z" fill="#b8d0de"/>' +
+        '<path d="M12.5 37H33C37.1 37 40.5 33.6 40.5 29.5C40.5 25.7 37.6 22.5 33.9 22.1C32.7 16.5 27.7 12.3 21.8 12.3C15.3 12.3 10 17.4 9.6 23.8C7.1 24.8 5.3 27.2 5.3 30.1C5.3 33.9 8.4 37 12.2 37H12.5Z" fill="#82a9c0"/>' +
+      '</svg>',
+    "fog":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M13 28H35C38.6 28 41.5 25.1 41.5 21.5C41.5 18.2 39 15.4 35.8 15C34.7 10.2 30.4 6.5 25.2 6.5C19.5 6.5 14.9 10.9 14.5 16.5C12.3 17.4 10.8 19.5 10.8 22C10.8 25.3 13.5 28 16.8 28H13Z" fill="#9eb9c9"/>' +
+        '<g stroke="#7b9bad" stroke-width="2.6" stroke-linecap="round">' +
+          '<line x1="9" y1="33" x2="39" y2="33"/>' +
+          '<line x1="13" y1="38.5" x2="35" y2="38.5"/>' +
+        '</g>' +
+      '</svg>',
+    "drizzle":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M13 30H35.5C39.1 30 42 27.1 42 23.5C42 20.1 39.4 17.3 36.1 16.9C35 12 30.6 8.3 25.3 8.3C19.4 8.3 14.7 12.8 14.3 18.5C12.1 19.4 10.5 21.6 10.5 24.1C10.5 27.4 13.2 30 16.5 30H13Z" fill="#89b2c9"/>' +
+        '<g stroke="#4a9ee0" stroke-width="2.4" stroke-linecap="round">' +
+          '<line x1="18" y1="34.5" x2="16.5" y2="38.5"/>' +
+          '<line x1="25" y1="35.5" x2="23.5" y2="39.5"/>' +
+          '<line x1="32" y1="34.5" x2="30.5" y2="38.5"/>' +
+        '</g>' +
+      '</svg>',
+    "rain-light":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M13 29.5H35.5C39.1 29.5 42 26.6 42 23C42 19.6 39.4 16.8 36.1 16.4C35 11.5 30.6 7.8 25.3 7.8C19.4 7.8 14.7 12.3 14.3 18C12.1 18.9 10.5 21.1 10.5 23.6C10.5 26.9 13.2 29.5 16.5 29.5H13Z" fill="#7da7c0"/>' +
+        '<path d="M19.5 33.5C19.5 33.5 16.5 37.2 16.5 39.2C16.5 40.9 17.8 42.2 19.5 42.2C21.2 42.2 22.5 40.9 22.5 39.2C22.5 37.2 19.5 33.5 19.5 33.5Z" fill="#2f8be0"/>' +
+        '<path d="M30 33.5C30 33.5 27 37.2 27 39.2C27 40.9 28.3 42.2 30 42.2C31.7 42.2 33 40.9 33 39.2C33 37.2 30 33.5 30 33.5Z" fill="#2f8be0"/>' +
+      '</svg>',
+    "rain":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M13 29H35.5C39.1 29 42 26.1 42 22.5C42 19.1 39.4 16.3 36.1 15.9C35 11 30.6 7.3 25.3 7.3C19.4 7.3 14.7 11.8 14.3 17.5C12.1 18.4 10.5 20.6 10.5 23.1C10.5 26.4 13.2 29 16.5 29H13Z" fill="#6b94ad"/>' +
+        '<g stroke="#247fd6" stroke-width="2.8" stroke-linecap="round">' +
+          '<line x1="17.5" y1="33" x2="14.5" y2="41"/>' +
+          '<line x1="25.5" y1="33" x2="22.5" y2="41"/>' +
+          '<line x1="33.5" y1="33" x2="30.5" y2="41"/>' +
+        '</g>' +
+      '</svg>',
+    "rain-heavy":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M13 28.5H35.5C39.1 28.5 42 25.6 42 22C42 18.6 39.4 15.8 36.1 15.4C35 10.5 30.6 6.8 25.3 6.8C19.4 6.8 14.7 11.3 14.3 17C12.1 17.9 10.5 20.1 10.5 22.6C10.5 25.9 13.2 28.5 16.5 28.5H13Z" fill="#597d94"/>' +
+        '<g stroke="#1b6ec2" stroke-width="2.8" stroke-linecap="round">' +
+          '<line x1="15" y1="32.5" x2="11.5" y2="41.5"/>' +
+          '<line x1="22" y1="32.5" x2="18.5" y2="41.5"/>' +
+          '<line x1="29" y1="32.5" x2="25.5" y2="41.5"/>' +
+          '<line x1="36" y1="32.5" x2="32.5" y2="41.5"/>' +
+        '</g>' +
+      '</svg>',
+    "thunderstorm":
+      '<svg class="weather-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M13 27.5H35.5C39.1 27.5 42 24.6 42 21C42 17.6 39.4 14.8 36.1 14.4C35 9.5 30.6 5.8 25.3 5.8C19.4 5.8 14.7 10.3 14.3 16C12.1 16.9 10.5 19.1 10.5 21.6C10.5 24.9 13.2 27.5 16.5 27.5H13Z" fill="#829cb0"/>' +
+        '<path d="M25.5 26L20 35H25L22.5 43.5L31 32.5H25.8L28.5 26H25.5Z" fill="#f7c331"/>' +
+        '<g stroke="#64b5f6" stroke-width="2.4" stroke-linecap="round">' +
+          '<line x1="15.5" y1="32" x2="13.5" y2="37.5"/>' +
+          '<line x1="34.5" y1="32" x2="32.5" y2="37.5"/>' +
+        '</g>' +
+      '</svg>'
+  };
+
+  function classifyOpenMeteoWeather(current) {
+    var code = Number(current.weather_code || 0);
+    var cloud = Number(current.cloud_cover || 0);
+    var precip = Number(current.precipitation || 0);
+    var isDay = current.is_day !== undefined ? Boolean(current.is_day) : (function () {
+      var h = new Date().getHours();
+      return h >= 6 && h < 18;
+    })();
+    var daySuffix = isDay ? "day" : "night";
+
+    if (code >= 95) return { label: "Hujan Petir", icon: "thunderstorm" };
+    if (code === 65 || code === 82 || ((code === 61 || code === 63 || code === 80 || code === 81) && precip >= 7.5)) {
+      return { label: "Hujan Lebat", icon: "rain-heavy" };
+    }
+    if (code === 63 || code === 81 || ((code === 61 || code === 80) && precip >= 2.5)) {
+      return { label: "Hujan Sedang", icon: "rain" };
+    }
+    if (code === 61 || code === 80) return { label: "Hujan Ringan", icon: "rain-light" };
+    if (code >= 51 && code <= 57) return { label: "Gerimis", icon: "drizzle" };
+    if (code === 45 || code === 48) return { label: "Berkabut", icon: "fog" };
+    if (precip >= 0.5) return { label: "Hujan Ringan", icon: "rain-light" };
+    if (precip >= 0.15) return { label: "Gerimis", icon: "drizzle" };
+    if (code === 3 || cloud >= 80) return { label: "Berawan", icon: "cloudy" };
+    if (code === 1 || code === 2 || cloud >= 25) return { label: "Cerah Berawan", icon: "partly-cloudy-" + daySuffix };
+    return { label: "Cerah", icon: "clear-" + daySuffix };
   }
 
-  function fetchWeather() {
+  function applyWeatherData(w) {
+    if (!w || typeof w.temp !== "number" || !w.label) return;
     var el = document.getElementById("kondisi-cuaca");
-    if (!el) return;
-    fetch("https://api.open-meteo.com/v1/forecast?latitude=5.5528&longitude=95.3162&current=temperature_2m,weather_code&timezone=Asia%2FJakarta")
+    var iconBox = document.getElementById("weather-icon-box");
+    var badgeEl = document.getElementById("weather-badge");
+    var iconKey = WEATHER_ICONS[w.icon] ? w.icon : "partly-cloudy-day";
+
+    if (el) {
+      el.textContent = Math.round(w.temp) + "\u00B0C - " + w.label;
+    }
+    if (iconBox) {
+      iconBox.className = "weather-icon-box weather-" + iconKey;
+      iconBox.innerHTML = WEATHER_ICONS[iconKey];
+    }
+    if (badgeEl && w.updatedAt) {
+      badgeEl.title = (w.source ? w.source + " \u2022 " : "") + "Diperbarui " + w.updatedAt;
+    }
+  }
+
+  function fetchWeatherDirectOpenMeteo() {
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=5.5528&longitude=95.3162&current=temperature_2m,relative_humidity_2m,is_day,precipitation,rain,showers,weather_code,cloud_cover&timezone=Asia%2FJakarta";
+    fetch(url)
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (d) {
         if (!d || !d.current) return;
-        var temp = Math.round(d.current.temperature_2m);
-        el.textContent = temp + "\u00B0C - " + weatherLabel(d.current.weather_code);
+        var cls = classifyOpenMeteoWeather(d.current);
+        var now = new Date();
+        var tStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + " WIB";
+        var payload = {
+          temp: Math.round(d.current.temperature_2m),
+          label: cls.label,
+          icon: cls.icon,
+          source: "Open-Meteo",
+          updatedAt: tStr,
+          savedAt: Date.now()
+        };
+        try { localStorage.setItem("bpma_weather_cache", JSON.stringify(payload)); } catch (e) {}
+        applyWeatherData(payload);
       })
       .catch(function () {});
   }
+
+  function fetchWeather() {
+    var apiUrl = window.location.protocol === "file:"
+      ? "http://localhost:8000/api/weather"
+      : "/api/weather";
+
+    fetch(apiUrl)
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (w) {
+        if (!w || !w.live) return Promise.reject("unavailable");
+        w.savedAt = Date.now();
+        try { localStorage.setItem("bpma_weather_cache", JSON.stringify(w)); } catch (e) {}
+        applyWeatherData(w);
+      })
+      .catch(function () {
+        fetchWeatherDirectOpenMeteo();
+      });
+  }
+
+  try {
+    var cachedWeatherRaw = localStorage.getItem("bpma_weather_cache");
+    if (cachedWeatherRaw) {
+      var cachedWeather = JSON.parse(cachedWeatherRaw);
+      if (cachedWeather && cachedWeather.savedAt && (Date.now() - cachedWeather.savedAt < 1800000)) {
+        applyWeatherData(cachedWeather);
+      }
+    }
+  } catch (e) {}
   fetchWeather();
-  setInterval(fetchWeather, 900000);
+  setInterval(fetchWeather, 300000);
 
   // Real-time Commodity Futures (exact order: Tembaga, Minyak Mentah WTI, Minyak Brent, Gas Alam, Emas, Perak)
   var COMMODITY_DEFAULTS = [

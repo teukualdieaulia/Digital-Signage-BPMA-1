@@ -828,6 +828,42 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: background-color 300ms ease;
+}
+
+.element-dashboard .weather-icon-box.weather-clear-day {
+  background-color: #fef3d4;
+}
+
+.element-dashboard .weather-icon-box.weather-clear-night,
+.element-dashboard .weather-icon-box.weather-partly-cloudy-night {
+  background-color: #1e3752;
+}
+
+.element-dashboard .weather-icon-box.weather-partly-cloudy-day {
+  background-color: #e2f1fa;
+}
+
+.element-dashboard .weather-icon-box.weather-cloudy,
+.element-dashboard .weather-icon-box.weather-fog {
+  background-color: #e4edf3;
+}
+
+.element-dashboard .weather-icon-box.weather-drizzle,
+.element-dashboard .weather-icon-box.weather-rain-light,
+.element-dashboard .weather-icon-box.weather-rain,
+.element-dashboard .weather-icon-box.weather-rain-heavy {
+  background-color: #dbeeff;
+}
+
+.element-dashboard .weather-icon-box.weather-thunderstorm {
+  background-color: #29384d;
+}
+
+.element-dashboard .weather-svg {
+  width: 44px;
+  height: 44px;
+  display: block;
 }
 
 .element-dashboard .weather-info {
