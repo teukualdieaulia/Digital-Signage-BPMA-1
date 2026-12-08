@@ -58,6 +58,8 @@ Aplikasi ini menyajikan informasi kelembagaan secara *real-time*, dinamis, dan m
 
 ---
 
+Dikembangkan dengan ❤️ oleh aledi keren 
+
 ## 🚀 Cara Menjalankan Proyek
 
 1. **Clone repositori ini:**
