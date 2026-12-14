@@ -716,6 +716,21 @@
       .catch(function () {});
   }
 
+  var komoditasStatusEl = document.getElementById("komoditas-status");
+  var komoditasStatusPrefix = "Data Referensi";
+
+  function formatWibClock(date) {
+    var hh = String(date.getHours()).padStart(2, "0");
+    var mm = String(date.getMinutes()).padStart(2, "0");
+    var ss = String(date.getSeconds()).padStart(2, "0");
+    return hh + ":" + mm + ":" + ss + " WIB";
+  }
+
+  function updateKomoditasClock(now) {
+    if (!komoditasStatusEl) return;
+    komoditasStatusEl.textContent = komoditasStatusPrefix + " \u2022 " + formatWibClock(now || new Date());
+  }
+
   function updateTanggalHeader() {
     var now = new Date();
     if (lokasiTanggalEl) {
@@ -725,6 +740,7 @@
       var tahun = now.getFullYear();
       lokasiTanggalEl.textContent = "Banda Aceh  \u2022  " + hari + ", " + tanggal + " " + bulan + " " + tahun;
     }
+    updateKomoditasClock(now);
     var dateKey = now.getFullYear() + "-" + (now.getMonth() + 1) + "-" + now.getDate();
     if (dateKey !== lastPrayerDateKey) {
       lastPrayerDateKey = dateKey;
@@ -930,15 +946,19 @@
   fetchWeather();
   setInterval(fetchWeather, 300000);
 
-  // Real-time Commodity Futures (exact order: Tembaga, Minyak Mentah WTI, Minyak Brent, Gas Alam, Emas, Perak)
+  // Real-time Commodity Futures (exact order: Minyak Brent, Minyak Mentah WTI, Gas Alam, Emas, Perak, Tembaga)
   var COMMODITY_DEFAULTS = [
-    { id: "tembaga", name: "Tembaga", symbol: "HG=F", icon: "us", decimals: 4, month: "Mar 27", price: 5.5992, change: -0.04 },
-    { id: "wti", name: "Minyak Mentah WTI", symbol: "CL=F", icon: "us", decimals: 2, month: "Jan 27", price: 82.31, change: -0.42 },
     { id: "brent", name: "Minyak Brent", symbol: "BZ=F", icon: "uk", decimals: 2, month: "Feb 27", price: 90.66, change: 0.54 },
+    { id: "wti", name: "Minyak Mentah WTI", symbol: "CL=F", icon: "us", decimals: 2, month: "Jan 27", price: 82.31, change: -0.42 },
     { id: "gas_alam", name: "Gas Alam", symbol: "NG=F", icon: "us", decimals: 3, month: "Jan 27", price: 3.630, change: 0.08 },
     { id: "emas", name: "Emas", symbol: "GC=F", icon: "gold", decimals: 2, month: "Feb 27", price: 3736.87, change: 0.0 },
-    { id: "perak", name: "Perak", symbol: "SI=F", icon: "silver", decimals: 3, month: "Mar 27", price: 45.408, change: 0.0 }
+    { id: "perak", name: "Perak", symbol: "SI=F", icon: "silver", decimals: 3, month: "Mar 27", price: 45.408, change: 0.0 },
+    { id: "tembaga", name: "Tembaga", symbol: "HG=F", icon: "us", decimals: 4, month: "Mar 27", price: 5.5992, change: -0.04 }
   ];
+  var COMMODITY_ORDER = COMMODITY_DEFAULTS.reduce(function (acc, item, idx) {
+    acc[item.id] = idx;
+    return acc;
+  }, {});
 
   var COMMODITY_ICONS = {
     us: '<svg viewBox="0 0 24 18" width="24" height="18"><rect width="24" height="18" fill="#ffffff"/><g fill="#b22234"><rect y="0" width="24" height="1.38"/><rect y="2.77" width="24" height="1.38"/><rect y="5.54" width="24" height="1.38"/><rect y="8.31" width="24" height="1.38"/><rect y="11.08" width="24" height="1.38"/><rect y="13.85" width="24" height="1.38"/><rect y="16.62" width="24" height="1.38"/></g><rect width="10.5" height="9.7" fill="#3c3b6e"/></svg>',
@@ -954,11 +974,15 @@
     });
   }
 
-  function renderCommodities(items, statusText) {
+  function renderCommodities(items, statusPrefix) {
     var listEl = document.getElementById("komoditas-list");
-    var statusEl = document.getElementById("komoditas-status");
     if (!listEl) return;
-    listEl.innerHTML = items.map(function (item) {
+    var ordered = items.slice().sort(function (a, b) {
+      var ia = Object.prototype.hasOwnProperty.call(COMMODITY_ORDER, a.id) ? COMMODITY_ORDER[a.id] : 999;
+      var ib = Object.prototype.hasOwnProperty.call(COMMODITY_ORDER, b.id) ? COMMODITY_ORDER[b.id] : 999;
+      return ia - ib;
+    });
+    listEl.innerHTML = ordered.map(function (item) {
       var cls = item.change > 0.0001 ? "up" : (item.change < -0.0001 ? "down" : "");
       return (
         '<div class="komoditas-row">' +
@@ -973,7 +997,10 @@
         '</div>'
       );
     }).join("");
-    if (statusEl && statusText) statusEl.textContent = statusText;
+    if (statusPrefix) {
+      komoditasStatusPrefix = statusPrefix;
+    }
+    updateKomoditasClock(new Date());
   }
 
   function loadCachedCommodities() {
@@ -1024,7 +1051,7 @@
         if (!payload || !Array.isArray(payload.items)) return Promise.reject("bad");
         if (payload.liveCount > 0) {
           try { localStorage.setItem("bpma_commodities_cache", JSON.stringify(payload)); } catch (e) {}
-          renderCommodities(payload.items, "Live \u2022 " + payload.updatedAt);
+          renderCommodities(payload.items, "Live");
         } else {
           return Promise.reject("offline");
         }
@@ -1034,11 +1061,10 @@
           var liveCount = results.filter(Boolean).length;
           if (liveCount > 0) {
             var merged = COMMODITY_DEFAULTS.map(function (def, i) { return results[i] || def; });
-            var now = new Date();
-            var tStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + " WIB";
+            var tStr = formatWibClock(new Date());
             var payload = { items: merged, updatedAt: tStr, liveCount: liveCount };
             try { localStorage.setItem("bpma_commodities_cache", JSON.stringify(payload)); } catch (e) {}
-            renderCommodities(merged, "Live \u2022 " + tStr);
+            renderCommodities(merged, "Live");
           }
         });
       });
@@ -1046,9 +1072,9 @@
 
   var cachedComm = loadCachedCommodities();
   if (cachedComm) {
-    renderCommodities(cachedComm.items, "Live \u2022 " + (cachedComm.updatedAt || "Tersimpan"));
+    renderCommodities(cachedComm.items, "Live");
   } else {
-    renderCommodities(COMMODITY_DEFAULTS, "Data Referensi Komoditas");
+    renderCommodities(COMMODITY_DEFAULTS, "Data Referensi");
   }
   fetchCommodities();
   setInterval(fetchCommodities, 20000);

@@ -14,12 +14,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("PORT", "8000"))
 
 COMMODITIES = [
-    {"id": "tembaga", "name": "Tembaga", "symbol": "HG=F", "icon": "us", "decimals": 4, "defaultMonth": "Mar 27", "defaultPrice": 5.5992},
-    {"id": "wti", "name": "Minyak Mentah WTI", "symbol": "CL=F", "icon": "us", "decimals": 2, "defaultMonth": "Jan 27", "defaultPrice": 82.31},
     {"id": "brent", "name": "Minyak Brent", "symbol": "BZ=F", "icon": "uk", "decimals": 2, "defaultMonth": "Feb 27", "defaultPrice": 90.66},
+    {"id": "wti", "name": "Minyak Mentah WTI", "symbol": "CL=F", "icon": "us", "decimals": 2, "defaultMonth": "Jan 27", "defaultPrice": 82.31},
     {"id": "gas_alam", "name": "Gas Alam", "symbol": "NG=F", "icon": "us", "decimals": 3, "defaultMonth": "Jan 27", "defaultPrice": 3.630},
     {"id": "emas", "name": "Emas", "symbol": "GC=F", "icon": "gold", "decimals": 2, "defaultMonth": "Feb 27", "defaultPrice": 3736.87},
     {"id": "perak", "name": "Perak", "symbol": "SI=F", "icon": "silver", "decimals": 3, "defaultMonth": "Mar 27", "defaultPrice": 45.408},
+    {"id": "tembaga", "name": "Tembaga", "symbol": "HG=F", "icon": "us", "decimals": 4, "defaultMonth": "Mar 27", "defaultPrice": 5.5992},
 ]
 
 _CACHE = {"timestamp": 0.0, "payload": None}
